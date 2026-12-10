@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gaetano’s catering orders</title>
+<meta name="claude:search" content="A catering order form for Gaetano’s Deli in Westport. Staff enter a phone order, then copy or open a pre-filled confirmation text. Green and white deli styling, made for an iPad.">
+<style>
+:root{--bg:#f6f8f5;--card:#fff;--ink:#17251c;--line:#b9c7bc;--green:#17603a;--on:#fff;--red:#a52a22;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101813;--card:#19241d;--ink:#eaf1ec;--line:#46584c;--green:#7fcf9f;--on:#0d1a12;--red:#ff9b92;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101813;--card:#19241d;--ink:#eaf1ec;--line:#46584c;--green:#7fcf9f;--on:#0d1a12;--red:#ff9b92;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{color:var(--green);font:700 30px Georgia,serif;margin:0;border-bottom:6px double var(--red);padding-bottom:8px}
+h2{font-size:20px;margin:24px 0 4px}label{display:block;margin-top:10px}
+input,select,textarea,button,a.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.row>span{flex:1 1 180px}.row input{width:82px}[hidden]{display:none!important}
+button,a.btn{display:block;text-align:center;text-decoration:none;margin-top:10px;cursor:pointer}
+.main{background:var(--green);color:var(--on);font-weight:700}#msg{min-height:260px}#err{color:var(--red)}
+li{margin-bottom:8px;white-space:pre-wrap}
+</style></head><body><main>
+<h1>Gaetano’s catering order</h1>
+<label>Name on order<input id="name"></label>
+<label>Cell phone<input id="phone" type="tel"></label>
+<label>Pick-up day<input id="date" type="date"></label>
+<label>Pick-up time<input id="time" type="time"></label>
+<label>Hot or cold<select id="temp"><option value="">Choose one</option><option value="HOT">Hot</option><option value="COLD (cooked, reheat before serving)">Cold</option></select></label>
+<label>Search the menu<input id="find" type="search"></label>
+<div id="menu"></div>
+<label>Other items or notes<textarea id="other" rows="2"></textarea></label>
+<h2>Confirmation text</h2>
+<p>Read this back to the customer before hanging up.</p>
+<textarea id="msg" readonly></textarea>
+<p id="err" role="status"></p>
+<a class="btn main" id="send" href="#">Open text message</a>
+<button id="copy">Copy message</button>
+<button id="save">Save order on this device</button>
+<button id="clear">Clear form for next call</button>
+<h2>Saved orders</h2><ul id="list"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function rows(title,items,sizes){if(title){const h=document.createElement('h2');h.textContent=title;$('menu').append(h)}items.forEach(n=>{const r=document.createElement('div');r.className='row';r.innerHTML='<span>'+n+'</span>'+sizes.map(s=>`<input type="number" min="0" inputmode="numeric" placeholder="${s.split(' ')[0]}" data-item="${n}" data-size="${s}" aria-label="${s} ${n}">`).join('');$('menu').append(r)})}
+const T=['Half tray','Full tray'],ML=['Medium','Large'],SML=['Small','Medium','Large'],E=['Qty'];
+rows('Hot trays',['Chicken Milanese','Chicken Francese','Chicken Marsala','Chicken Parmigiana','Chicken Piccata','Chicken Rollatini','Chicken Scarpiello','Buffalo Chicken','Sweet Chili Chicken','Sausage & Peppers','Shrimp Francese','Shrimp Scampi','Meat Lasagna','Vegetable Lasagna','Eggplant Rollatini','Eggplant Parmigiana','Italian Meatballs','Meatballs & Sausage','Penne alla Vodka','Rice','Roasted Potatoes','Rigatoni Melanzane','Baked Ziti','Gluten-free Ziti','Manicotti','Stuffed Shells','Ravioli','Cavatelli & Broccoli','Cavatelli & Sausage','Mac and Cheese','Roast Beef with Gravy','Stuffed Porchetta','Broccoli Rabe'],T);
+rows('Platters',['Shrimp Cocktail Platter'],ML);
+rows('',['Grilled Vegetables'],SML);
+rows('',['Broccoli (garlic and oil)'],ML);
+rows('',['Fresh Mozzarella, Tomato & Roasted Peppers','Italian Antipasto','American Antipasto'],SML);
+rows('',['Fruit & Cheese','Finger Sandwiches','Assorted Wraps'],ML);
+rows('By the piece',['Rice Balls'],['Mini','Regular']);
+rows('',['Potato Croquettes','Eggplant Toscana','Ricotta Fritters','Mac and Cheese Balls'],E);
+rows('Party heroes (total feet)',['Italian Hero','American Hero','Vegetarian Hero'],['Feet']);
+rows('Salads',['Caesar Salad','Caesar Salad with Grilled Chicken','House Salad','Farfalle Pasta Salad','Penne Pasta Salad','Orzo Pasta Salad','Kale and Brussel Sprout Salad'],T);
+rows('Overstuffed breads',['Ham, Salami & Cheese','Pepperoni & Cheese','Eggplant Parmigiana','Chicken Parmigiana','Sausage, Peppers & Cheese','Meatball Parmigiana','Eggplant Rollatini','Vegetable & Cheese','Broccoli Rabe, Sausage & Cheese','Spinach & Cheese'].map(n=>n+' Bread'),['Half loaf','Full loaf']);
+rows('Extras (add details in notes)',['Dinner Rolls','Pastries','Gift Basket'],E);
+$('find').oninput=()=>{const q=$('find').value.toLowerCase();document.querySelectorAll('#menu .row').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q));document.querySelectorAll('#menu h2').forEach(h=>h.hidden=!!q)};
+const qty=()=>[...document.querySelectorAll('[data-item]')];
+function build(){
+ let when='';
+ if($('date').value)when=new Date($('date').value+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric',year:'2-digit'});
+ if($('time').value){const[h,m]=$('time').value.split(':');when+=` at ${h%12||12}:${m} ${h<12?'AM':'PM'}`}
+ const items=qty().filter(i=>+i.value>0).map(i=>{const s=i.dataset.size,n=i.dataset.item;return s==='Feet'?`• ${n}: ${i.value} ft`:`• ${i.value} x ${s==='Qty'?'':s+' '}${n}`});
+ if($('other').value.trim())items.push('• '+$('other').value.trim());
+ $('msg').value=`Gaetano’s Deli catering order confirmation\nName: ${$('name').value}\nPick-up: ${when}, ${$('temp').value}\nLocation: Westport, 1713 Post Rd. East\nOrder:\n${items.join('\n')}\nPlease reply YES to confirm, or call us with any changes.`;
+ const missing=[['name','name'],['phone','phone'],['date','day'],['time','time'],['temp','hot or cold']].filter(f=>!$(f[0]).value).map(f=>f[1]);
+ if(!items.length)missing.push('items');
+ $('err').textContent=missing.length?'Still needed: '+missing.join(', '):'';
+ $('send').href='sms:'+$('phone').value.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent($('msg').value);
+ return !missing.length;
+}
+document.addEventListener('input',build);
+$('send').onclick=e=>{if(!build())e.preventDefault()};
+$('copy').onclick=async()=>{if(!build())return;try{await navigator.clipboard.writeText($('msg').value);$('err').textContent='Message copied'}catch{$('msg').select();$('err').textContent='Press and hold the message to copy it'}};
+let saved=[];try{saved=JSON.parse(localStorage.getItem('orders'))||[]}catch{}
+function show(){$('list').textContent='';saved.forEach(o=>{const li=document.createElement('li');li.textContent=o;$('list').append(li)})}
+$('save').onclick=()=>{if(!build())return;saved.unshift($('phone').value+'\n'+$('msg').value);show();try{localStorage.setItem('orders',JSON.stringify(saved));$('err').textContent='Order saved'}catch{$('err').textContent='Could not save. Write this order on paper.'}};
+let armed=false;
+$('clear').onclick=()=>{if(!armed){armed=true;$('clear').textContent='Tap again to clear';setTimeout(()=>{armed=false;$('clear').textContent='Clear form for next call'},3000);return}
+ ['name','phone','date','time','temp','other'].forEach(i=>$(i).value='');qty().forEach(i=>i.value='');$('find').value='';$('find').oninput();armed=false;$('clear').textContent='Clear form for next call';build()};
+show();build();
+</script></body></html>
