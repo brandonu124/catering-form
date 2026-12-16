@@ -15,8 +15,18 @@ input,select,textarea,button,a.btn{font:inherit;color:var(--ink);background:var(
 button,a.btn{display:block;text-align:center;text-decoration:none;margin-top:10px;cursor:pointer}
 .main{background:var(--green);color:var(--on);font-weight:700}#msg{min-height:260px}#err{color:var(--red)}
 li{margin-bottom:8px;white-space:pre-wrap}
-</style></head><body><main>
+#locline{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#ffc72c;color:#1a1a1a;border:3px solid #1a1a1a;border-radius:12px;padding:12px 16px;margin:12px 0}#locline small{display:block;font-weight:700;letter-spacing:.1em;font-size:13px}#locname{display:block;font-size:32px;line-height:1.1}#locaddr{font-size:15px}#chgloc{width:auto;margin:0;background:#1a1a1a;color:#fff;border-color:#1a1a1a;font-weight:700;padding:10px 18px}
+.row small{display:block;font-size:14px;opacity:.75}.ln{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--line)}#sums{margin-top:8px}#sums .ln:last-child{font-size:24px;border-bottom:0}#subnote{font-size:15px}main{padding-bottom:90px}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;background:var(--green);color:var(--on);font-weight:700;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+</style></head><body><main id="locPage" hidden>
+<h1>Gaetano’s catering orders</h1>
+<h2>Which deli is this device at?</h2>
+<p>Tap your location.</p>
+<div id="locbtns"></div>
+</main>
+<main id="orderPage" hidden>
 <h1>Gaetano’s catering order</h1>
+<div id="locline"><div><small>YOU ARE ORDERING FOR</small><strong id="locname"></strong><span id="locaddr"></span></div><button id="chgloc">Change</button></div>
 <label>Name on order<input id="name"></label>
 <label>Cell phone<input id="phone" type="tel"></label>
 <label>Pick-up day<input id="date" type="date"></label>
@@ -25,6 +35,11 @@ li{margin-bottom:8px;white-space:pre-wrap}
 <label>Search the menu<input id="find" type="search"></label>
 <div id="menu"></div>
 <label>Other items or notes<textarea id="other" rows="2"></textarea></label>
+<h2>Subtotal</h2>
+<div id="subl"></div>
+<div id="sums"><div class="ln"><span>Subtotal</span><span id="subt">$0.00</span></div><div class="ln"><span>Tax (7.35%)</span><span id="tax">$0.00</span></div><div class="ln"><strong>Total</strong><strong id="tot">$0.00</strong></div></div>
+<p id="subnote"></p>
+<p><small>Menu prices are cash prices and subject to change. Card pricing is not reflected.</small></p>
 <h2>Confirmation text</h2>
 <p>Read this back to the customer before hanging up.</p>
 <textarea id="msg" readonly></textarea>
@@ -34,22 +49,52 @@ li{margin-bottom:8px;white-space:pre-wrap}
 <button id="save">Save order on this device</button>
 <button id="clear">Clear form for next call</button>
 <h2>Saved orders</h2><ul id="list"></ul>
+<button id="clearall">Delete all saved orders</button>
 </main>
+<div id="bar"><span>Total with tax</span><span id="bt">$0.00</span></div>
 <script>
 const $=id=>document.getElementById(id);
-function rows(title,items,sizes){if(title){const h=document.createElement('h2');h.textContent=title;$('menu').append(h)}items.forEach(n=>{const r=document.createElement('div');r.className='row';r.innerHTML='<span>'+n+'</span>'+sizes.map(s=>`<input type="number" min="0" inputmode="numeric" placeholder="${s.split(' ')[0]}" data-item="${n}" data-size="${s}" aria-label="${s} ${n}">`).join('');$('menu').append(r)})}
 const T=['Half tray','Full tray'],ML=['Medium','Large'],SML=['Small','Medium','Large'],E=['Qty'];
-rows('Hot trays',['Chicken Milanese','Chicken Francese','Chicken Marsala','Chicken Parmigiana','Chicken Piccata','Chicken Rollatini','Chicken Scarpiello','Buffalo Chicken','Sweet Chili Chicken','Sausage & Peppers','Shrimp Francese','Shrimp Scampi','Meat Lasagna','Vegetable Lasagna','Eggplant Rollatini','Eggplant Parmigiana','Italian Meatballs','Meatballs & Sausage','Penne alla Vodka','Rice','Roasted Potatoes','Rigatoni Melanzane','Baked Ziti','Gluten-free Ziti','Manicotti','Stuffed Shells','Ravioli','Cavatelli & Broccoli','Cavatelli & Sausage','Mac and Cheese','Roast Beef with Gravy','Stuffed Porchetta','Broccoli Rabe'],T);
-rows('Platters',['Shrimp Cocktail Platter'],ML);
-rows('',['Grilled Vegetables'],SML);
-rows('',['Broccoli (garlic and oil)'],ML);
-rows('',['Fresh Mozzarella, Tomato & Roasted Peppers','Italian Antipasto','American Antipasto'],SML);
-rows('',['Fruit & Cheese','Finger Sandwiches','Assorted Wraps'],ML);
-rows('By the piece',['Rice Balls'],['Mini','Regular']);
-rows('',['Potato Croquettes','Eggplant Toscana','Ricotta Fritters','Mac and Cheese Balls'],E);
-rows('Party heroes (total feet)',['Italian Hero','American Hero','Vegetarian Hero'],['Feet']);
-rows('Salads',['Caesar Salad','Caesar Salad with Grilled Chicken','House Salad','Farfalle Pasta Salad','Penne Pasta Salad','Orzo Pasta Salad','Kale and Brussel Sprout Salad'],T);
-rows('Overstuffed breads',['Ham, Salami & Cheese','Pepperoni & Cheese','Eggplant Parmigiana','Chicken Parmigiana','Sausage, Peppers & Cheese','Meatball Parmigiana','Eggplant Rollatini','Vegetable & Cheese','Broccoli Rabe, Sausage & Cheese','Spinach & Cheese'].map(n=>n+' Bread'),['Half loaf','Full loaf']);
+const fmt=p=>p==null?'M.P.':'$'+(p%1?p.toFixed(2):p);
+function rows(title,items,sizes,prices){
+ if(title){const h=document.createElement('h2');h.textContent=title;$('menu').append(h)}
+ items.forEach(n=>{const r=document.createElement('div');r.className='row';
+  const hint=prices?sizes.map((s,i)=>(sizes.length>1?s+' ':'')+fmt(prices[i])).join(' \u00b7 '):'Price not on menu';
+  r.innerHTML=`<span>${n}<small>${hint}</small></span>`+sizes.map((s,i)=>{const p=!prices?'none':prices[i]==null?'mp':prices[i];return `<input type="number" min="0" inputmode="numeric" placeholder="${s.split(' ')[0]}" data-item="${n}" data-size="${s}" data-price="${p}" aria-label="${s} ${n}">`}).join('');
+  $('menu').append(r)})}
+const A=(a,b)=>[a,b];
+rows('Hot trays',['Chicken Milanese','Chicken Francese','Chicken Marsala','Chicken Parmigiana','Chicken Piccata','Chicken Rollatini','Chicken Scarpiello','Buffalo Chicken','Sweet Chili Chicken','Sausage & Peppers'],T,[60,110]);
+rows('',['Shrimp Francese','Shrimp Scampi'],T,[null,null]);
+rows('',['Meat Lasagna','Vegetable Lasagna'],T,[60,110]);
+rows('',['Eggplant Rollatini','Eggplant Parmigiana'],T,[55,100]);
+rows('',['Italian Meatballs','Meatballs & Sausage'],T,[60,110]);
+rows('',['Penne alla Vodka'],T,[50,95]);
+rows('',['Rice','Roasted Potatoes'],T,[40,75]);
+rows('',['Rigatoni Melanzane'],T,[50,95]);
+rows('',['Baked Ziti','Manicotti','Stuffed Shells','Ravioli'],T,[50,85]);
+rows('',['Gluten-free Ziti'],T,[60,105]);
+rows('',['Cavatelli & Broccoli'],T,[55,100]);
+rows('',['Cavatelli & Sausage'],T,[60,110]);
+rows('',['Mac and Cheese'],T,[50,95]);
+rows('',['Roast Beef with Gravy','Stuffed Porchetta'],T,[65,120]);
+rows('',['Broccoli Rabe'],T,[null,null]);
+rows('Platters',['Shrimp Cocktail Platter'],ML,[null,null]);
+rows('',['Grilled Vegetables'],SML,[60,80,100]);
+rows('',['Broccoli (garlic and oil)'],ML,[45,80]);
+rows('',['Fresh Mozzarella, Tomato & Roasted Peppers'],SML,[55,70,90]);
+rows('',['Italian Antipasto','American Antipasto'],SML,[75,110,125]);
+rows('',['Fruit & Cheese'],ML,[110,130]);
+rows('',['Finger Sandwiches','Assorted Wraps'],ML,[95,120]);
+rows('By the piece',['Rice Balls'],['Mini','Regular'],[2,3.5]);
+rows('',['Potato Croquettes','Ricotta Fritters','Mac and Cheese Balls'],E,[3]);
+rows('',['Eggplant Toscana'],E,[3.5]);
+rows('Party heroes (total feet)',['Italian Hero','American Hero','Vegetarian Hero'],['Feet'],[25]);
+rows('Salads',['Caesar Salad'],T,[35,60]);
+rows('',['Caesar Salad with Grilled Chicken'],T,[50,90]);
+rows('',['House Salad'],T,[35,60]);
+rows('',['Farfalle Pasta Salad','Penne Pasta Salad','Orzo Pasta Salad'],T,[45,80]);
+rows('',['Kale and Brussel Sprout Salad'],T,[50,95]);
+rows('Overstuffed breads',['Ham, Salami & Cheese','Pepperoni & Cheese','Eggplant Parmigiana','Chicken Parmigiana','Sausage, Peppers & Cheese','Meatball Parmigiana','Eggplant Rollatini','Vegetable & Cheese','Broccoli Rabe, Sausage & Cheese','Spinach & Cheese'].map(n=>n+' Bread'),['Half loaf','Full loaf'],[10,20]);
 rows('Extras (add details in notes)',['Dinner Rolls','Pastries','Gift Basket'],E);
 $('find').oninput=()=>{const q=$('find').value.toLowerCase();document.querySelectorAll('#menu .row').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q));document.querySelectorAll('#menu h2').forEach(h=>h.hidden=!!q)};
 const qty=()=>[...document.querySelectorAll('[data-item]')];
@@ -59,21 +104,47 @@ function build(){
  if($('time').value){const[h,m]=$('time').value.split(':');when+=` at ${h%12||12}:${m} ${h<12?'AM':'PM'}`}
  const items=qty().filter(i=>+i.value>0).map(i=>{const s=i.dataset.size,n=i.dataset.item;return s==='Feet'?`• ${n}: ${i.value} ft`:`• ${i.value} x ${s==='Qty'?'':s+' '}${n}`});
  if($('other').value.trim())items.push('• '+$('other').value.trim());
- $('msg').value=`Gaetano’s Deli catering order confirmation\nName: ${$('name').value}\nPick-up: ${when}, ${$('temp').value}\nLocation: Westport, 1713 Post Rd. East\nOrder:\n${items.join('\n')}\nPlease reply YES to confirm, or call us with any changes.`;
+ $('msg').value=`Gaetano’s Deli ${loc?loc.n:''} catering order confirmation\nName: ${$('name').value}\nPick-up: ${when}, ${$('temp').value}\nLocation: ${loc?loc.a:''}\nOrder:\n${items.join('\n')}\nPlease reply YES to confirm, or call us with any changes.`;
  const missing=[['name','name'],['phone','phone'],['date','day'],['time','time'],['temp','hot or cold']].filter(f=>!$(f[0]).value).map(f=>f[1]);
  if(!items.length)missing.push('items');
- $('err').textContent=missing.length?'Still needed: '+missing.join(', '):'';
+ const warn=[],digits=$('phone').value.replace(/\D/g,'');
+ if($('phone').value&&digits.length!==10)warn.push('Phone number must be 10 digits (it has '+digits.length+')');
+ if($('date').value){const n=new Date(),today=new Date(n.getFullYear(),n.getMonth(),n.getDate()),d=new Date($('date').value+'T00:00');
+  if(d<today)warn.push('Pick-up date is in the past');
+  else if(+d===+today&&$('time').value){const[h,m]=$('time').value.split(':');if(new Date(n.getFullYear(),n.getMonth(),n.getDate(),h,m)<n)warn.push('Pick-up time has already passed today')}}
+ $('err').textContent=[missing.length?'Still needed: '+missing.join(', ')+'.':'',...warn.map(w=>w+'.')].join(' ');
  $('send').href='sms:'+$('phone').value.replace(/[^\d+]/g,'')+'?&body='+encodeURIComponent($('msg').value);
- return !missing.length;
+ totals();
+ return !missing.length&&!warn.length;
+}
+function totals(){
+ let cents=0;const lines=[],mp=[],np=[];
+ qty().filter(i=>+i.value>0).forEach(i=>{
+  const q=+i.value,p=i.dataset.price,s=i.dataset.size,n=i.dataset.item;
+  const label=s==='Qty'?`${q} x ${n}`:s==='Feet'?`${q} ft ${n}`:`${q} x ${s} ${n}`;
+  if(p==='mp')mp.push(label);else if(p==='none')np.push(label);
+  else{const c=Math.round(q*p*100);cents+=c;lines.push([label,c])}});
+ const box=$('subl');box.textContent='';
+ lines.forEach(([l,c])=>{const d=document.createElement('div');d.className='ln';const a=document.createElement('span'),b=document.createElement('span');a.textContent=l;b.textContent='$'+(c/100).toFixed(2);d.append(a,b);box.append(d)});
+ const m=c=>'$'+(c/100).toFixed(2),tx=Math.round(cents*0.0735);$('subt').textContent=m(cents);$('tax').textContent=m(tx);$('tot').textContent=m(cents+tx);$('bt').textContent=m(cents+tx);
+ $('subnote').textContent=[mp.length?'Market price, not included: '+mp.join('; ')+'.':'',np.length?'No price on menu, not included: '+np.join('; ')+'.':''].filter(Boolean).join(' ');
 }
 document.addEventListener('input',build);
 $('send').onclick=e=>{if(!build())e.preventDefault()};
 $('copy').onclick=async()=>{if(!build())return;try{await navigator.clipboard.writeText($('msg').value);$('err').textContent='Message copied'}catch{$('msg').select();$('err').textContent='Press and hold the message to copy it'}};
 let saved=[];try{saved=JSON.parse(localStorage.getItem('orders'))||[]}catch{}
-function show(){$('list').textContent='';saved.forEach(o=>{const li=document.createElement('li');li.textContent=o;$('list').append(li)})}
+const store=()=>{try{localStorage.setItem('orders',JSON.stringify(saved))}catch{}};
+function twoTap(b,label,fn){let armed=false;b.onclick=()=>{if(!armed){armed=true;b.textContent='Tap again to confirm';setTimeout(()=>{armed=false;b.textContent=label},3000);return}armed=false;b.textContent=label;fn()}}
+function show(){$('list').textContent='';$('clearall').hidden=!saved.length;saved.forEach((o,i)=>{const li=document.createElement('li');const t=document.createElement('div');t.textContent=o;const d=document.createElement('button');d.textContent='Delete this order';twoTap(d,'Delete this order',()=>{saved.splice(i,1);store();show()});li.append(t,d);$('list').append(li)})}
+twoTap($('clearall'),'Delete all saved orders',()=>{saved=[];store();show()});
 $('save').onclick=()=>{if(!build())return;saved.unshift($('phone').value+'\n'+$('msg').value);show();try{localStorage.setItem('orders',JSON.stringify(saved));$('err').textContent='Order saved'}catch{$('err').textContent='Could not save. Write this order on paper.'}};
 let armed=false;
 $('clear').onclick=()=>{if(!armed){armed=true;$('clear').textContent='Tap again to clear';setTimeout(()=>{armed=false;$('clear').textContent='Clear form for next call'},3000);return}
  ['name','phone','date','time','temp','other'].forEach(i=>$(i).value='');qty().forEach(i=>i.value='');$('find').value='';$('find').oninput();armed=false;$('clear').textContent='Clear form for next call';build()};
-show();build();
+const LOCS=[{k:'stratford',n:'Stratford',a:'1478 Barnum Ave., Stratford, CT 06614'},{k:'shelton',n:'Shelton',a:'110 Commerce Dr., Shelton, CT 06484'},{k:'westport',n:'Westport',a:'1713 Post Rd. East, Westport, CT 06880'}];
+let loc=null;try{loc=LOCS.find(l=>l.k===localStorage.getItem('loc'))||null}catch{}
+function page(){$('locPage').hidden=!!loc;$('orderPage').hidden=!loc;$('bar').hidden=!loc;$('locname').textContent=loc?loc.n:'';$('locaddr').textContent=loc?loc.a:'';window.scrollTo(0,0);build()}
+LOCS.forEach(l=>{const b=document.createElement('button');b.className='main';b.textContent=l.n;b.onclick=()=>{loc=l;try{localStorage.setItem('loc',l.k)}catch{}page()};$('locbtns').append(b)});
+$('chgloc').onclick=()=>{loc=null;try{localStorage.removeItem('loc')}catch{}page()};
+show();page();
 </script></body></html>
